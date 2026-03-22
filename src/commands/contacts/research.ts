@@ -9,7 +9,7 @@ export const contactsResearchCommand: CommandDefinition = {
     'Submit contacts for deep research (enrichment). Accepts search result IDs from `contacts search`, or raw contact data (name + company). Returns requestIds to poll with `contacts poll`.',
   examples: [
     'seamless contacts research --search-result-ids "abc123,def456"',
-    'seamless contacts research --contacts "John Smith:Acme Corp,Jane Doe:stripe.com"',
+    'seamless contacts research --contacts "John Smith:Acme Corp|Jane Doe:stripe.com"',
     'seamless contacts research --search-result-ids "abc123" --is-job-change',
     'seamless contacts research --linkedin-urls "https://linkedin.com/in/johndoe"',
   ],
@@ -20,14 +20,15 @@ export const contactsResearchCommand: CommandDefinition = {
       .transform((v) =>
         v ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
       ),
-    // "Full Name:Company or domain.com" format, comma-separated for multiple
+    // "Full Name:Company or domain.com" format, pipe-separated for multiple entries.
+    // Pipe is used (not comma) so company names containing commas work (e.g. "Acme, Inc.").
     // API accepts: contactName+companyName OR contactName+domain
     contacts: z
       .string()
       .optional()
       .transform((v) => {
         if (!v) return undefined;
-        return v.split(',').map((entry) => {
+        return v.split('|').map((entry) => {
           const [contactName, value] = entry.split(':').map((s) => s.trim());
           const isDomain = value && /^[\w.-]+\.[a-z]{2,}$/.test(value);
           return isDomain
@@ -53,7 +54,7 @@ export const contactsResearchCommand: CommandDefinition = {
       {
         field: 'contacts',
         flags: '--contacts <pairs>',
-        description: 'Comma-separated "Name:Company" or "Name:domain.com" pairs for raw research',
+        description: 'Pipe-separated "Name:Company" or "Name:domain.com" pairs (e.g. "John Smith:Stripe|Jane Doe:acme.com") — pipe used so company names with commas work',
       },
       {
         field: 'linkedInUrls',

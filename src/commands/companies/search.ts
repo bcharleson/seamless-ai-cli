@@ -7,11 +7,28 @@ const csvToArray = z
   .optional()
   .transform((v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined));
 
-// Pipe-separated array — used for company size ranges which contain commas (e.g. "1,001 - 5,000")
-const psvToArray = z
-  .string()
-  .optional()
-  .transform((v) => (v ? v.split('|').map((s) => s.trim()).filter(Boolean) : undefined));
+// Size range parser — accepts pipe OR comma separator.
+// Re-joins comma fragments that are thousands separators (e.g. "1,001 - 5,000").
+function parseSizeRanges(v: string): string[] | undefined {
+  if (!v) return undefined;
+  if (v.includes('|')) return v.split('|').map((s) => s.trim()).filter(Boolean);
+  const parts = v.split(',');
+  const merged: string[] = [];
+  let current = '';
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (current && /\d$/.test(current) && /^\d{3}(\s|$)/.test(trimmed)) {
+      current += ',' + trimmed;
+    } else {
+      if (current) merged.push(current);
+      current = trimmed;
+    }
+  }
+  if (current) merged.push(current);
+  return merged.filter(Boolean);
+}
+
+const sizeToArray = z.string().optional().transform(parseSizeRanges);
 
 export const companiesSearchCommand: CommandDefinition = {
   name: 'companies_search',
@@ -48,7 +65,7 @@ export const companiesSearchCommand: CommandDefinition = {
     // Characteristics
     industry: csvToArray,
     companyKeyword: csvToArray,
-    companySize: psvToArray,
+    companySize: sizeToArray,
     companyRevenue: csvToArray,
     foundedOn: csvToArray,
 
@@ -75,7 +92,7 @@ export const companiesSearchCommand: CommandDefinition = {
       // Characteristics
       { field: 'industry', flags: '--industry <industries>', description: 'Industry/industries, comma-separated [max 5]' },
       { field: 'companyKeyword', flags: '--company-keyword <keywords>', description: 'Company keyword(s), comma-separated [max 10]' },
-      { field: 'companySize', flags: '--company-size <sizes>', description: 'Employee count range(s), pipe-separated (e.g. "11 - 50|51 - 200|1,001 - 5,000") [max 10]. Valid values: "1 - 10", "11 - 50", "51 - 200", "201 - 500", "501 - 1,000", "1,001 - 5,000", "5,001 - 10,000", "10,001+"' },
+      { field: 'companySize', flags: '--company-size <sizes>', description: 'Employee count range(s), pipe or comma-separated (e.g. "51 - 200|1,001 - 5,000"). Valid: "1 - 10", "11 - 50", "51 - 200", "201 - 500", "501 - 1,000", "1,001 - 5,000", "5,001 - 10,000", "10,001+" [max 10]' },
       { field: 'companyRevenue', flags: '--company-revenue <ranges>', description: 'Annual revenue range(s), comma-separated [max 10]' },
       { field: 'foundedOn', flags: '--founded-on <years>', description: 'Founded year or range(s), comma-separated [max 4]' },
 
@@ -114,6 +131,19 @@ export const companiesSearchCommand: CommandDefinition = {
     if (input.limit !== undefined) body.limit = input.limit;
     if (input.nextToken) body.nextToken = input.nextToken;
 
-    return client.post('/search/companies', body);
+    const result = await client.post('/search/companies', body);
+
+    // Warn when industry filter returns 0 results — likely a taxonomy mismatch
+    const data = (result as any)?.data;
+    if (input.industry?.length && Array.isArray(data) && data.length === 0) {
+      process.stderr.write(
+        JSON.stringify({
+          warning: `Industry filter returned 0 results. Seamless.ai uses its own taxonomy — "SaaS", "Fintech", and "Technology" are not valid. Try: "Computer Software", "Internet", "Financial Services". See AGENTS.md for the full list.`,
+          code: 'INDUSTRY_TAXONOMY_MISMATCH',
+        }) + '\n',
+      );
+    }
+
+    return result;
   },
 };
