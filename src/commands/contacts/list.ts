@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CommandDefinition } from '../../core/types.js';
+import { ValidationError } from '../../core/errors.js';
 
 export const contactsListCommand: CommandDefinition = {
   name: 'contacts_list',
@@ -45,7 +46,7 @@ export const contactsListCommand: CommandDefinition = {
 
     const diffDays = (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000;
     if (diffDays > 30) {
-      throw new Error(
+      throw new ValidationError(
         `Date range must be ≤30 days (got ${Math.ceil(diffDays)} days). Seamless.ai requires this on the list endpoint.`,
       );
     }

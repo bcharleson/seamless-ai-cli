@@ -89,7 +89,7 @@ export const contactsResearchCommand: CommandDefinition = {
       const existing = (body.contacts as any[]) ?? [];
       body.contacts = [
         ...existing,
-        ...input.linkedInUrls.map((url: string) => ({ linkedInProfileUrl: url })),
+        ...input.linkedInUrls.map((url: string) => ({ lIProfileUrl: url })),
       ];
     }
 

@@ -62,10 +62,10 @@ export const companiesResearchCommand: CommandDefinition = {
     const body: Record<string, unknown> = {};
 
     if (input.searchResultIds?.length) {
-      body['searchResultIds[]'] = input.searchResultIds;
+      body.searchResultIds = input.searchResultIds;
     }
 
-    // Merge domains and companyNames into companies[] array
+    // Merge domains and companyNames into companies array
     if (input.domains?.length || input.companyNames?.length) {
       const companiesArr: Array<{ domain?: string; companyName?: string }> = [];
 
@@ -81,10 +81,10 @@ export const companiesResearchCommand: CommandDefinition = {
         companiesArr.push(entry);
       }
 
-      body['companies[]'] = companiesArr;
+      body.companies = companiesArr;
     }
 
-    if (!body['searchResultIds[]'] && !body['companies[]']) {
+    if (!body.searchResultIds && !body.companies) {
       throw new Error(
         'Provide --search-result-ids, --domains, or --company-names to research',
       );

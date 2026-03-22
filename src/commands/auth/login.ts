@@ -13,7 +13,7 @@ export function registerLoginCommand(program: Command): void {
       const globalOpts = program.opts() as GlobalOptions;
 
       try {
-        let apiKey = opts.apiKey || process.env.SEAMLESS_API_KEY;
+        let apiKey = opts.apiKey || globalOpts.apiKey || process.env.SEAMLESS_API_KEY;
 
         if (!apiKey) {
           if (!process.stdin.isTTY) {
