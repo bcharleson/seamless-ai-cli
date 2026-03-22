@@ -9,7 +9,7 @@ export const contactsResearchCommand: CommandDefinition = {
     'Submit contacts for deep research (enrichment). Accepts search result IDs from `contacts search`, or raw contact data (name + company). Returns requestIds to poll with `contacts poll`.',
   examples: [
     'seamless contacts research --search-result-ids "abc123,def456"',
-    'seamless contacts research --contacts "John Smith:Acme Corp,Jane Doe:Stripe"',
+    'seamless contacts research --contacts "John Smith:Acme Corp,Jane Doe:stripe.com"',
     'seamless contacts research --search-result-ids "abc123" --is-job-change',
     'seamless contacts research --linkedin-urls "https://linkedin.com/in/johndoe"',
   ],
@@ -20,18 +20,19 @@ export const contactsResearchCommand: CommandDefinition = {
       .transform((v) =>
         v ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
       ),
-    // "FirstName LastName:Company" format, comma-separated for multiple
+    // "Full Name:Company or domain.com" format, comma-separated for multiple
+    // API accepts: contactName+companyName OR contactName+domain
     contacts: z
       .string()
       .optional()
       .transform((v) => {
         if (!v) return undefined;
         return v.split(',').map((entry) => {
-          const [fullName, companyName] = entry.split(':').map((s) => s.trim());
-          const nameParts = (fullName ?? entry.trim()).split(' ');
-          const firstName = nameParts[0] ?? '';
-          const lastName = nameParts.slice(1).join(' ');
-          return { firstName, lastName, companyName };
+          const [contactName, value] = entry.split(':').map((s) => s.trim());
+          const isDomain = value && /^[\w.-]+\.[a-z]{2,}$/.test(value);
+          return isDomain
+            ? { contactName: contactName ?? entry.trim(), domain: value }
+            : { contactName: contactName ?? entry.trim(), companyName: value };
         });
       }),
     linkedInUrls: z
@@ -52,7 +53,7 @@ export const contactsResearchCommand: CommandDefinition = {
       {
         field: 'contacts',
         flags: '--contacts <pairs>',
-        description: 'Comma-separated "Name:Company" pairs for raw research',
+        description: 'Comma-separated "Name:Company" or "Name:domain.com" pairs for raw research',
       },
       {
         field: 'linkedInUrls',
@@ -85,11 +86,11 @@ export const contactsResearchCommand: CommandDefinition = {
     }
 
     if (input.linkedInUrls?.length) {
-      // LinkedIn URLs map to contacts with linkedInProfileUrl
+      // LinkedIn URLs map to contacts with liProfileUrl (lowercase i)
       const existing = (body.contacts as any[]) ?? [];
       body.contacts = [
         ...existing,
-        ...input.linkedInUrls.map((url: string) => ({ lIProfileUrl: url })),
+        ...input.linkedInUrls.map((url: string) => ({ liProfileUrl: url })),
       ];
     }
 

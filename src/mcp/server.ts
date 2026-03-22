@@ -10,7 +10,7 @@ export async function startMcpServer(): Promise<void> {
 
   const server = new McpServer({
     name: 'seamless-ai',
-    version: '0.1.6',
+    version: '0.1.7',
   });
 
   // Register every CommandDefinition as an MCP tool
