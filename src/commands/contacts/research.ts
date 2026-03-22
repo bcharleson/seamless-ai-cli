@@ -20,15 +20,18 @@ export const contactsResearchCommand: CommandDefinition = {
       .transform((v) =>
         v ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
       ),
-    // "Name:Company" format, comma-separated for multiple
+    // "FirstName LastName:Company" format, comma-separated for multiple
     contacts: z
       .string()
       .optional()
       .transform((v) => {
         if (!v) return undefined;
         return v.split(',').map((entry) => {
-          const [name, company] = entry.split(':').map((s) => s.trim());
-          return { name: name ?? entry.trim(), company: company };
+          const [fullName, companyName] = entry.split(':').map((s) => s.trim());
+          const nameParts = (fullName ?? entry.trim()).split(' ');
+          const firstName = nameParts[0] ?? '';
+          const lastName = nameParts.slice(1).join(' ');
+          return { firstName, lastName, companyName };
         });
       }),
     linkedInUrls: z

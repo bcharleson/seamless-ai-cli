@@ -24,8 +24,8 @@ export const companiesListCommand: CommandDefinition = {
     options: [
       { field: 'page', flags: '-p, --page <n>', description: 'Page number (default 1)' },
       { field: 'limit', flags: '-l, --limit <n>', description: 'Results per page (1-500, default 50)' },
-      { field: 'startDate', flags: '--start-date <date>', description: 'Range start YYYY-MM-DD (default: 30 days ago). Range must be ≤30 days.' },
-      { field: 'endDate', flags: '--end-date <date>', description: 'Range end YYYY-MM-DD (default: today). Range must be ≤30 days.' },
+      { field: 'startDate', flags: '--start-date <date>', description: 'Range start in ISO8601 (e.g. 2026-01-01T00:00:00Z, default: 30 days ago). Range must be ≤30 days.' },
+      { field: 'endDate', flags: '--end-date <date>', description: 'Range end in ISO8601 (e.g. 2026-01-31T23:59:59Z, default: now). Range must be ≤30 days.' },
     ],
   },
   endpoint: { method: 'GET', path: '/companies' },
@@ -40,8 +40,8 @@ export const companiesListCommand: CommandDefinition = {
     const thirtyDaysAgo = new Date(today);
     thirtyDaysAgo.setDate(today.getDate() - 30);
 
-    const endDate = input.endDate ?? today.toISOString().split('T')[0];
-    const startDate = input.startDate ?? thirtyDaysAgo.toISOString().split('T')[0];
+    const endDate = input.endDate ?? today.toISOString();
+    const startDate = input.startDate ?? thirtyDaysAgo.toISOString();
 
     const diffDays = (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000;
     if (diffDays > 30) {

@@ -50,6 +50,10 @@ function pickFields(
   fields: string[],
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  // Always include searchResultId so downstream research/poll commands can use the output
+  if ('searchResultId' in obj && !fields.includes('searchResultId')) {
+    result['searchResultId'] = obj['searchResultId'];
+  }
   for (const field of fields) {
     // Support nested paths like "contactLocation.city" or "jobHistory.0.company"
     if (field.includes('.')) {

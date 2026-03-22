@@ -7,6 +7,12 @@ const csvToArray = z
   .optional()
   .transform((v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined));
 
+// Pipe-separated array — used for company size ranges which contain commas (e.g. "1,001 - 5,000")
+const psvToArray = z
+  .string()
+  .optional()
+  .transform((v) => (v ? v.split('|').map((s) => s.trim()).filter(Boolean) : undefined));
+
 export const companiesSearchCommand: CommandDefinition = {
   name: 'companies_search',
   group: 'companies',
@@ -16,7 +22,7 @@ export const companiesSearchCommand: CommandDefinition = {
   examples: [
     'seamless companies search --company-name "Stripe"',
     'seamless companies search --company-name "Apple" --company-name-search-type exact',
-    'seamless companies search --industry "SaaS,Fintech" --company-size "51-200"',
+    'seamless companies search --industry "Computer Software" --company-size "51 - 200|201 - 500"',
     'seamless companies search --company-domain "stripe.com,shopify.com"',
     'seamless companies search --company-country "US" --company-revenue "10M-50M" --limit 50',
     'seamless companies search --technologies "Salesforce,HubSpot" --technologies-is-or',
@@ -42,7 +48,7 @@ export const companiesSearchCommand: CommandDefinition = {
     // Characteristics
     industry: csvToArray,
     companyKeyword: csvToArray,
-    companySize: csvToArray,
+    companySize: psvToArray,
     companyRevenue: csvToArray,
     foundedOn: csvToArray,
 
@@ -69,7 +75,7 @@ export const companiesSearchCommand: CommandDefinition = {
       // Characteristics
       { field: 'industry', flags: '--industry <industries>', description: 'Industry/industries, comma-separated [max 5]' },
       { field: 'companyKeyword', flags: '--company-keyword <keywords>', description: 'Company keyword(s), comma-separated [max 10]' },
-      { field: 'companySize', flags: '--company-size <sizes>', description: 'Employee count range(s), comma-separated (e.g. 51-200,201-500) [max 10]' },
+      { field: 'companySize', flags: '--company-size <sizes>', description: 'Employee count range(s), pipe-separated (e.g. "11 - 50|51 - 200|1,001 - 5,000") [max 10]. Valid values: "1 - 10", "11 - 50", "51 - 200", "201 - 500", "501 - 1,000", "1,001 - 5,000", "5,001 - 10,000", "10,001+"' },
       { field: 'companyRevenue', flags: '--company-revenue <ranges>', description: 'Annual revenue range(s), comma-separated [max 10]' },
       { field: 'foundedOn', flags: '--founded-on <years>', description: 'Founded year or range(s), comma-separated [max 4]' },
 
