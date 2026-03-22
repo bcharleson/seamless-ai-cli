@@ -1,6 +1,6 @@
 # AI Agent Guide — Seamless.ai CLI
 
-> This file helps AI agents (Claude, GPT, Cursor, Roz, and others) install, authenticate, and use the Seamless.ai CLI to search contacts and companies, run research/enrichment, and retrieve org data.
+> This file helps AI agents (Claude, GPT, Cursor, and others) install, authenticate, and use the Seamless.ai CLI to search contacts and companies, run research/enrichment, and retrieve org data.
 
 ---
 
@@ -10,6 +10,10 @@
 # Install globally
 npm install -g seamless-ai-cli
 
+# If `seamless` is not found after install, add npm's global bin to PATH:
+export PATH="$(npm root -g)/../bin:$PATH"
+# To make permanent: add that line to ~/.zshrc or ~/.bashrc
+
 # Set API key — no interactive prompts needed
 export SEAMLESS_API_KEY="your-api-key-here"
 
@@ -17,7 +21,7 @@ export SEAMLESS_API_KEY="your-api-key-here"
 seamless status
 
 # Search contacts
-seamless contacts search --seniority "VP" --industry "SaaS" --limit 10
+seamless contacts search --seniority "VP" --industry "Computer Software" --limit 10
 ```
 
 **Requirements:** Node.js 18+
@@ -55,6 +59,7 @@ seamless contacts search --company-name "Stripe"
 seamless contacts search --company-name "Stripe" --pretty
 
 # Select specific fields (dot notation supported)
+# NOTE: searchResultId is always included even when not listed — it's required for research
 seamless contacts list --fields "firstName,lastName,email,contactLocation.city"
 
 # Exit code only, no output
@@ -91,9 +96,9 @@ Search 1.9B+ contacts. All array options accept comma-separated values.
 ```bash
 # Basic filters
 seamless contacts search --company-name "Stripe"
-seamless contacts search --seniority "VP,Director" --industry "SaaS,Fintech"
+seamless contacts search --seniority "VP,Director" --industry "Computer Software,Internet"
 seamless contacts search --company-domain "stripe.com" --department "Engineering"
-seamless contacts search --technologies "HubSpot" --company-size "51-200" --limit 50
+seamless contacts search --technologies "HubSpot" --company-size "51 - 200" --limit 50
 
 # Name search types (important for disambiguation)
 seamless contacts search --company-name "Apple" --company-name-search-type exact
@@ -115,7 +120,7 @@ seamless contacts search --technologies "Salesforce,HubSpot"                    
 
 # Company characteristics
 seamless contacts search --company-founded-on "2015-2020" --company-revenue "1M-10M"
-seamless contacts search --company-size "201-500" --industry "Fintech"
+seamless contacts search --company-size "201 - 500" --industry "Financial Services"
 
 # Date filters
 seamless contacts search --last-modified-after "2024-01-01" --seniority "C-Suite"
@@ -132,7 +137,7 @@ seamless contacts search --seniority "VP" --limit 50 --next-token "<token-from-s
 | `--company-name <names>` | Company name(s) | max 100 |
 | `--company-name-search-type <type>` | `default` \| `related` \| `exact` | — |
 | `--company-domain <domains>` | Domain(s) e.g. `stripe.com` | max 100 |
-| `--contact-state <states>` | US state abbreviations | max 10 |
+| `--contact-state <states>` | US state abbreviations (e.g. `CA,TX`) — auto-expanded | max 10 |
 | `--contact-country <countries>` | Country names | max 10 |
 | `--contact-zip-code <zips>` | Postal codes | max 10 |
 | `--location-type <type>` | `bothOR` \| `bothAND` \| `company` \| `contact` | — |
@@ -141,9 +146,9 @@ seamless contacts search --seniority "VP" --limit 50 --next-token "<token-from-s
 | `--department <depts>` | Department(s) | max 5 |
 | `--seniority <levels>` | Seniority level(s) | max 5 |
 | `--contact-keyword <keywords>` | Contact keyword(s) | max 10 |
-| `--industry <industries>` | Industry/industries | max 5 |
+| `--industry <industries>` | Industry/industries — see taxonomy below | max 5 |
 | `--company-founded-on <ranges>` | Founded year/range(s) | max 4 |
-| `--company-size <ranges>` | Employee count range(s) | max 10 |
+| `--company-size <ranges>` | Employee count range(s) — **pipe-separated**, see below | max 10 |
 | `--company-revenue <ranges>` | Revenue range(s) | max 10 |
 | `--technologies <techs>` | Technologies used | max 10 |
 | `--technologies-is-or` | Match ANY tech (OR). Default: ALL (AND) | — |
@@ -169,10 +174,10 @@ seamless contacts search --seniority "VP" --limit 50 --next-token "<token-from-s
 Submit contacts for deep enrichment. Returns `requestIds` — poll with `contacts poll`.
 
 ```bash
-# From search result IDs (most common)
+# From search result IDs (most common — always prefer this path)
 seamless contacts research --search-result-ids "abc123,def456"
 
-# From name:company pairs
+# From name:company pairs — format is "First Last:Company"
 seamless contacts research --contacts "John Smith:Stripe,Jane Doe:Shopify"
 
 # From LinkedIn URLs
@@ -222,21 +227,29 @@ Progress writes to **stderr** (not stdout) — JSON output remains clean.
 
 List researched contacts in your org.
 
+> **Critical:** Date range must be ≤30 days. The CLI enforces this locally. Defaults to the last 30 days if both dates are omitted. Dates must be full ISO8601 (`2024-11-01T00:00:00Z`), not just `YYYY-MM-DD`.
+
 ```bash
 seamless contacts list
 seamless contacts list --limit 200 --page 2
-seamless contacts list --start-date 2024-01-01 --end-date 2024-12-31
+seamless contacts list --start-date "2024-11-01T00:00:00Z" --end-date "2024-11-30T23:59:59Z"
 seamless contacts list --fields "firstName,lastName,email,phone"
+```
+
+To retrieve more than 30 days of data, paginate in 30-day windows:
+```bash
+seamless contacts list --start-date "2024-10-01T00:00:00Z" --end-date "2024-10-31T23:59:59Z"
+seamless contacts list --start-date "2024-11-01T00:00:00Z" --end-date "2024-11-30T23:59:59Z"
 ```
 
 ---
 
 ### companies search
 
-Search 121M+ companies. All array options accept comma-separated values.
+Search 121M+ companies. All array options accept comma-separated values **except `--company-size`** (pipe-separated).
 
 ```bash
-seamless companies search --industry "SaaS" --company-size "51-200"
+seamless companies search --industry "Computer Software" --company-size "51 - 200"
 seamless companies search --company-name "Apple" --company-name-search-type exact
 seamless companies search --company-domain "stripe.com,shopify.com"
 seamless companies search --technologies "Salesforce" --technologies-is-or
@@ -253,12 +266,12 @@ seamless companies search --company-keyword "Series B,enterprise SaaS"
 | `--company-name <names>` | Company name(s) | max 100 |
 | `--company-name-search-type <type>` | `default` \| `related` \| `exact` | — |
 | `--company-domain <domains>` | Domain(s) | max 100 |
-| `--company-state <states>` | US state(s) | max 10 |
+| `--company-state <states>` | US state(s) — abbreviations auto-expanded | max 10 |
 | `--company-country <countries>` | Country/countries | max 10 |
 | `--company-zip-code <zips>` | Zip/postal code(s) | max 10 |
-| `--industry <industries>` | Industry/industries | max 5 |
+| `--industry <industries>` | Industry/industries — see taxonomy below | max 5 |
 | `--company-keyword <keywords>` | Company keyword(s) | max 10 |
-| `--company-size <ranges>` | Employee count range(s) | max 10 |
+| `--company-size <ranges>` | Employee count range(s) — **pipe-separated** e.g. `"51 - 200\|201 - 500"` | max 10 |
 | `--company-revenue <ranges>` | Revenue range(s) | max 10 |
 | `--founded-on <years>` | Founded year/range(s) | max 4 |
 | `--technologies <techs>` | Technologies used | max 10 |
@@ -291,9 +304,11 @@ seamless companies poll --request-ids "req_abc123,req_def456" --pretty
 
 ### companies list
 
+> **Critical:** Date range must be ≤30 days (same constraint as `contacts list`). Dates must be full ISO8601. Defaults to the last 30 days if omitted.
+
 ```bash
 seamless companies list
-seamless companies list --limit 200 --start-date 2024-06-01
+seamless companies list --limit 200 --start-date "2024-11-01T00:00:00Z" --end-date "2024-11-30T23:59:59Z"
 seamless companies list --fields "name,domain,staffCount,annualRevenue"
 ```
 
@@ -329,11 +344,77 @@ seamless oauth refresh \
 
 ---
 
+## Industry Taxonomy
+
+Seamless.ai uses its own industry strings. Generic terms like `"SaaS"`, `"Fintech"`, or `"Technology"` return **0 results**. Use exact values from this list:
+
+| Industry | Industry |
+|----------|----------|
+| `Computer Software` | `Internet` |
+| `Information Technology and Services` | `Financial Services` |
+| `Marketing and Advertising` | `Hospital & Health Care` |
+| `Real Estate` | `Construction` |
+| `Retail` | `Banking` |
+| `Telecommunications` | `Biotechnology` |
+| `Education Management` | `E-Learning` |
+| `Automotive` | `Defense & Space` |
+| `Staffing and Recruiting` | `Management Consulting` |
+| `Insurance` | `Accounting` |
+| `Logistics and Supply Chain` | `Oil & Energy` |
+| `Human Resources` | `Legal Services` |
+| `Media Production` | `Publishing` |
+| `Pharmaceuticals` | `Medical Devices` |
+| `Restaurants` | `Food & Beverages` |
+| `Apparel & Fashion` | `Airlines/Aviation` |
+
+**Examples:**
+```bash
+# ✅ Works
+seamless contacts search --industry "Computer Software"
+seamless contacts search --industry "Financial Services,Insurance"
+seamless companies search --industry "Internet"
+
+# ❌ Returns 0 results
+seamless contacts search --industry "SaaS"
+seamless contacts search --industry "Fintech"
+seamless contacts search --industry "Technology"
+```
+
+---
+
+## Company Size Values
+
+`--company-size` uses **pipe `|` as separator** (not comma) because ranges contain commas (e.g. `"1,001 - 5,000"`). Spaces around the dash are required.
+
+| Valid Value | Employees |
+|-------------|-----------|
+| `1 - 10` | 1–10 |
+| `11 - 50` | 11–50 |
+| `51 - 200` | 51–200 |
+| `201 - 500` | 201–500 |
+| `501 - 1,000` | 501–1,000 |
+| `1,001 - 5,000` | 1,001–5,000 |
+| `5,001 - 10,000` | 5,001–10,000 |
+| `10,001+` | 10,001+ |
+
+```bash
+# Single range
+seamless companies search --company-size "51 - 200"
+
+# Multiple ranges — pipe-separated
+seamless companies search --company-size "51 - 200|201 - 500"
+
+# Large companies (comma in value — must use pipe separator)
+seamless companies search --company-size "1,001 - 5,000|5,001 - 10,000|10,001+"
+```
+
+---
+
 ## Research Workflow (Recommended Pattern for Agents)
 
 ```bash
 # 1. Search for contacts matching ICP
-SEARCH=$(seamless contacts search --seniority "VP" --industry "SaaS" --limit 10)
+SEARCH=$(seamless contacts search --seniority "VP" --industry "Computer Software" --limit 10)
 IDS=$(echo $SEARCH | jq -r '.data[].searchResultId' | tr '\n' ',' | sed 's/,$//')
 
 # 2. Submit for enrichment
@@ -356,10 +437,14 @@ TOKEN=$(echo $RESULT | jq -r '.supplementalData.nextToken')
 seamless contacts search --seniority "VP" --limit 50 --next-token "$TOKEN"
 ```
 
-**Org list** uses `--page`:
+**Org list** uses `--page` with **mandatory ≤30-day date windows**:
 ```bash
-seamless contacts list --page 1 --limit 500
-seamless contacts list --page 2 --limit 500
+# Within a single 30-day window, paginate with --page
+seamless contacts list --start-date "2024-11-01T00:00:00Z" --end-date "2024-11-30T23:59:59Z" --page 1 --limit 500
+seamless contacts list --start-date "2024-11-01T00:00:00Z" --end-date "2024-11-30T23:59:59Z" --page 2 --limit 500
+
+# To go back further, shift the window (never exceed 30 days per request)
+seamless contacts list --start-date "2024-10-01T00:00:00Z" --end-date "2024-10-31T23:59:59Z" --page 1 --limit 500
 ```
 
 ---
@@ -421,8 +506,17 @@ SEAMLESS_API_KEY="your-key" seamless mcp
 3. **`--wait` on poll** — blocks until research done; progress written to stderr only
 4. **`--quiet`** — exit code only, no stdout (fire-and-forget use case)
 5. **Rate limit auto-retry** — 429s retried automatically with exponential backoff
-6. **Comma-separated for all array inputs** — `"VP,Director"` works everywhere
-7. **`searchResultId` required for research** — always search first to get these IDs
-8. **`--technologies-is-or`** — critical for ICP fit: OR = broader net, AND (default) = tighter match
-9. **`--location-type`** — use `contact` to filter by where the person lives, `company` for HQ location, `bothAND` for both
-10. **`--company-name-search-type exact`** — essential when searching brand names that could be ambiguous
+6. **Comma-separated for array inputs** — `"VP,Director"` works everywhere **except `--company-size`**
+7. **`--company-size` uses pipe separator** — `"51 - 200|201 - 500"` (commas are part of the range values)
+8. **`--company-size` requires spaces around dash** — `"51 - 200"` not `"51-200"`
+9. **`--industry` uses Seamless taxonomy** — `"Computer Software"` not `"SaaS"`; see taxonomy table above
+10. **`searchResultId` always included in `--fields` output** — even if not listed; required for the research step
+11. **`--search-result-ids` is the most reliable research path** — prefer over `--contacts` or `--linkedin-urls`
+12. **`--contacts` format is `"First Last:Company"`** — split into `firstName`/`lastName`/`companyName` automatically
+13. **List dates must be full ISO8601** — `"2024-11-01T00:00:00Z"` not `"2024-11-01"`
+14. **List endpoints enforce ≤30-day windows** — CLI throws `VALIDATION_ERROR` locally if exceeded
+15. **State abbreviations are auto-expanded** — pass `CA`, `TX`, `NY` or full names; both work
+16. **`--technologies-is-or`** — OR = broader net, AND (default) = tighter match
+17. **`--location-type`** — use `contact` for where person lives, `company` for HQ, `bothAND` for both
+18. **`--company-name-search-type exact`** — essential when searching brand names that could be ambiguous
+19. **PATH after global install** — if `seamless` not found: `export PATH="$(npm root -g)/../bin:$PATH"`
